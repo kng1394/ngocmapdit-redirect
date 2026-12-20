@@ -6,7 +6,8 @@ const $ = (id) => document.getElementById(id);
 const el = {
     label: $('label'),
     addr: $('addr'),
-    table: $('emails').querySelector('tbody'),
+    list: $('emails'),
+    histCount: $('hist-count'),
     spinner: $('loading-spinner'),
     msg: $('error-message'),
     auto: $('auto-refresh'),
@@ -20,9 +21,7 @@ const el = {
 let msgTimer;
 function notify(text, ok = false) {
     el.msg.textContent = text;
-    el.msg.style.backgroundColor = ok ? '#DEF7EC' : '#FEE2E2';
-    el.msg.style.color = ok ? '#03543F' : '#DC2626';
-    el.msg.classList.remove('hidden');
+    el.msg.className = 'status ' + (ok ? 'ok' : 'err');
     clearTimeout(msgTimer);
     msgTimer = setTimeout(() => el.msg.classList.add('hidden'), 4000);
 }
@@ -33,8 +32,16 @@ function node(tag, props = {}, ...kids) {
     n.append(...kids);
     return n;
 }
-const iconButton = (icon, title, onclick) =>
-    node('button', { className: 'icon-button', title, onclick }, node('i', { className: 'fa-solid ' + icon }));
+// Icons come from the <symbol> sprite in index.html; the id is a constant, never user data.
+function svgIcon(id) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'i');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + id);
+    svg.append(use);
+    return svg;
+}
+const iconButton = (icon, title, onclick) => node('button', { className: 'icon', title, onclick }, svgIcon(icon));
 
 const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789'; // 32 chars: b % 32 stays uniform, no 0/o/1/l
 const randomPart = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => ALPHABET[b % 32]).join('');
@@ -76,11 +83,7 @@ let token = JSON.parse(sessionStorage.getItem(K.TOKEN) || 'null');
 const signedIn = () => !!token && token.exp > Date.now();
 let tokenClient, pending;
 
-function showSignin() {
-    el.signin.innerHTML = signedIn()
-        ? '<i class="fa-solid fa-circle-check"></i> Signed in'
-        : '<i class="fa-brands fa-google"></i> Sign in';
-}
+const showSignin = () => el.signin.classList.toggle('hidden', signedIn());
 
 function signIn() {
     return new Promise((resolve, reject) => {
@@ -127,18 +130,19 @@ function remember(addr, label = '') {
 }
 
 function renderHistory() {
+    el.histCount.textContent = history.length;
     el.history.replaceChildren(...(history.length ? history.map((h) =>
         node('li', {},
             node('button', { className: 'history-addr', title: 'Use this address', onclick: () => use(h.addr) },
                 node('span', { textContent: h.addr }),
                 node('small', { textContent: (h.label ? h.label + ' · ' : '') + new Date(h.at).toLocaleDateString() })),
-            iconButton('fa-copy', 'Copy', () => copy(h.addr)),
-            iconButton('fa-xmark', 'Remove from history', () => {
+            iconButton('i-copy', 'Copy', () => copy(h.addr)),
+            iconButton('i-x', 'Remove from history', () => {
                 history = history.filter((x) => x.addr !== h.addr);
                 localStorage.setItem(K.HISTORY, JSON.stringify(history));
                 renderHistory();
             }))
-    ) : [node('li', { className: 'text-center', textContent: 'No addresses yet' })]));
+    ) : [node('li', { className: 'empty-row', textContent: 'No addresses yet' })]));
 }
 
 function setCurrent(addr) {
@@ -148,7 +152,7 @@ function setCurrent(addr) {
 
 function use(addr) {
     setCurrent(addr);
-    el.table.replaceChildren();
+    el.list.replaceChildren();
     if (signedIn()) refreshMail();
 }
 
@@ -158,7 +162,7 @@ function newAddress() {
     const addr = (s ? s + '.' : '') + randomPart() + '@' + CONFIG.DOMAIN;
     setCurrent(addr);
     remember(addr, label);
-    el.table.replaceChildren();
+    el.list.replaceChildren();
     notify('New address ready, copy it and use it anywhere', true);
 }
 
@@ -183,7 +187,7 @@ async function refreshMail({ quiet = false } = {}) {
         const list = await gmail(`/messages?q=${q}&maxResults=${CONFIG.MAX_RESULTS}&includeSpamTrash=true`);
         const metas = await Promise.all((list.messages || []).map((m) =>
             gmail(`/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`)));
-        renderTable(metas);
+        renderList(metas);
     } catch (e) {
         if (!quiet) notify(e.message);
     } finally {
@@ -193,17 +197,25 @@ async function refreshMail({ quiet = false } = {}) {
 
 const header = (msg, name) => msg.payload?.headers?.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value || '';
 
-function renderTable(msgs) {
+// "Facebook <security@facebookmail.com>" -> "Facebook"
+const senderName = (from) => from.replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, '') || from;
+function shortDate(ms) {
+    const d = new Date(ms);
+    return d.toDateString() === new Date().toDateString()
+        ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : d.toLocaleDateString();
+}
+
+function renderList(msgs) {
     if (!msgs.length) {
-        el.table.replaceChildren(node('tr', {}, node('td', { colSpan: 4, className: 'text-center', textContent: 'No emails yet' })));
+        el.list.replaceChildren(node('li', { className: 'empty-row', textContent: 'No emails yet' }));
         return;
     }
-    el.table.replaceChildren(...msgs.map((m) => node('tr', {},
-        node('td', { textContent: header(m, 'From') }),
-        node('td', { textContent: header(m, 'Subject') || '(no subject)' }),
-        node('td', { textContent: new Date(Number(m.internalDate)).toLocaleString() }),
-        node('td', {}, node('div', { className: 'email-actions' }, iconButton('fa-eye', 'View', () => viewEmail(m.id))))
-    )));
+    el.list.replaceChildren(...msgs.map((m) => node('li', {},
+        node('button', { className: 'mail-row', title: header(m, 'From'), onclick: () => viewEmail(m.id) },
+            node('span', { className: 'from', textContent: senderName(header(m, 'From')) }),
+            node('span', { className: 'subj', textContent: header(m, 'Subject') || '(no subject)' }),
+            node('time', { textContent: shortDate(Number(m.internalDate)) })))));
     filterRows();
 }
 
@@ -234,17 +246,15 @@ function showEmailModal(msg) {
     const onKey = (e) => e.key === 'Escape' && close();
     const modal = node('div', { className: 'email-modal', onclick: (e) => e.target === modal && close() },
         node('div', { className: 'email-modal-content', role: 'dialog', ariaModal: 'true' },
-            node('button', { className: 'close-btn', title: 'Close', onclick: close }, node('i', { className: 'fa-solid fa-times' })),
+            node('button', { className: 'icon close-btn', title: 'Close', onclick: close }, svgIcon('i-x')),
             node('h2', { textContent: header(msg, 'Subject') || '(no subject)' }),
             node('div', { className: 'email-meta' },
                 node('p', {}, node('strong', { textContent: 'From: ' }), header(msg, 'From')),
                 node('p', {}, node('strong', { textContent: 'Date: ' }), new Date(Number(msg.internalDate)).toLocaleString())),
             frame,
-            ...(files.length ? [node('div', { className: 'attachments' },
-                node('h3', { textContent: 'Attachments' }),
-                node('div', { className: 'attachment-list' }, ...files.map((f) =>
-                    node('button', { className: 'attachment-link', onclick: () => downloadAttachment(msg.id, f) },
-                        node('i', { className: 'fa-solid fa-paperclip' }), ' ' + f.name))))] : [])));
+            ...(files.length ? [node('div', { className: 'attachments' }, ...files.map((f) =>
+                node('button', { className: 'attachment-link', onclick: () => downloadAttachment(msg.id, f) },
+                    svgIcon('i-clip'), f.name)))] : [])));
     document.addEventListener('keydown', onKey);
     document.body.appendChild(modal);
     modal.querySelector('.close-btn').focus();
@@ -263,7 +273,7 @@ async function downloadAttachment(msgId, file) {
 
 function filterRows() {
     const term = el.search.value.toLowerCase();
-    el.table.querySelectorAll('tr').forEach((row) => {
+    el.list.querySelectorAll('li').forEach((row) => {
         row.style.display = row.textContent.toLowerCase().includes(term) ? '' : 'none';
     });
 }
