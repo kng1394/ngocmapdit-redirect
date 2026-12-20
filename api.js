@@ -83,7 +83,10 @@ let token = JSON.parse(sessionStorage.getItem(K.TOKEN) || 'null');
 const signedIn = () => !!token && token.exp > Date.now();
 let tokenClient, pending;
 
-const showSignin = () => el.signin.classList.toggle('hidden', signedIn());
+const showSignin = () => {
+    el.signin.classList.toggle('hidden', signedIn());
+    document.body.classList.toggle('locked', !signedIn());
+};
 
 function signIn() {
     return new Promise((resolve, reject) => {
@@ -156,14 +159,14 @@ function use(addr) {
     if (signedIn()) refreshMail();
 }
 
-function newAddress() {
+function newAddress(quiet = false) {
     const label = el.label.value.trim();
     const s = slug(label);
     const addr = (s ? s + '.' : '') + randomPart() + '@' + CONFIG.DOMAIN;
     setCurrent(addr);
     remember(addr, label);
     el.list.replaceChildren();
-    notify('New address ready, copy it and use it anywhere', true);
+    if (!quiet) notify('New address ready, copy it and use it anywhere', true);
 }
 
 async function copy(addr) {
@@ -291,7 +294,7 @@ function applyAutoRefresh() {
 // Sign-in must start inside the click (popup blockers), so Load signs in first when needed.
 $('load').addEventListener('click', () => (signedIn() ? refreshMail() : signIn().then(() => refreshMail(), (e) => notify(e.message))));
 el.signin.addEventListener('click', () => signIn().then(() => refreshMail({ quiet: true }), (e) => notify(e.message)));
-$('new').addEventListener('click', newAddress);
+$('new').addEventListener('click', () => newAddress());
 $('copy').addEventListener('click', () => copy(current()));
 el.addr.addEventListener('change', () => {
     const a = current();
@@ -314,5 +317,5 @@ if (saved) {
     setCurrent(saved);
     if (signedIn()) refreshMail();
 } else {
-    newAddress();
+    newAddress(true);
 }
