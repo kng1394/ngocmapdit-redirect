@@ -1,7 +1,7 @@
 const CONFIG = {
     DOMAIN: 'ngocmapdit.cv',
     // Google OAuth "Web application" client; authorized JavaScript origin https://ngocmapdit.cv. Not a secret.
-    CLIENT_ID: '',
+    CLIENT_ID: '172132159855-2gjsnak357l0fqklget1q0ooc4psg0uu.apps.googleusercontent.com',
     ACCOUNT: 'nlak.1310@gmail.com', // ImprovMX forwards every *@ngocmapdit.cv here (sign-in hint only)
     SCOPE: 'https://www.googleapis.com/auth/gmail.readonly',
     MAX_RESULTS: 25,
