@@ -1,22 +1,113 @@
+<!--
+  ngocmapdit.cv mail: addresses @ngocmapdit.cv (ImprovMX catch-all -> Gmail), read here via the Gmail API.
+  Based on TempMail v2.0.0 by Mehmet Kahya (Apache-2.0, see LICENSE). Changed: Gmail backend, own domain, history.
+-->
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moved to phambichngoc.cv</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://phambichngoc.cv/">
-<script>
-  // Keep path, query and hash (e.g. #about opens the About panel on the new site).
-  location.replace(location.protocol + "//phambichngoc.cv" + location.pathname + location.search + location.hash);
-</script>
-<noscript><meta http-equiv="refresh" content="0; url=//phambichngoc.cv/"></noscript>
-<style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; background: #f4efe6; color: #034e80; }
-  a { color: #db5e5d; }
-</style>
-</head>
-<body>
-<p>This portfolio has moved to <a href="//phambichngoc.cv/">phambichngoc.cv</a>.</p>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Mail bodies render in a srcdoc iframe, which inherits this policy: no scripts there. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src 'self' https://gmail.googleapis.com https://accounts.google.com; frame-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://accounts.google.com/gsi/style; font-src https://cdnjs.cloudflare.com data:; img-src 'self' data: https:;">
+    <meta name="robots" content="noindex">
+    <title>ngocmapdit.cv mail</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <link rel="icon" href="images/temp-mail-icon.png" type="image/png" />
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="theme-switch">
+        <i class="fa-solid fa-moon"></i>
+        <label class="switch">
+          <input type="checkbox" id="theme-toggle" aria-label="Light theme">
+          <span class="slider round"></span>
+        </label>
+        <i class="fa-solid fa-sun"></i>
+      </div>
+
+      <header>
+        <div class="header-content">
+          <h1 class="site-title">ngocmapdit<span>.cv</span> mail</h1>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <div class="card">
+          <div class="email-controls">
+            <div class="email-input-group">
+              <i class="fa-solid fa-tag input-icon"></i>
+              <input id="label" placeholder="For (optional): facebook, shopee..." maxlength="30" />
+            </div>
+            <div class="email-input-group">
+              <i class="fa-solid fa-at input-icon"></i>
+              <input id="addr" placeholder="Email address" spellcheck="false" />
+              <button id="copy" title="Copy email" class="icon-button"><i class="fa-solid fa-copy"></i></button>
+            </div>
+            <div class="button-group">
+              <button id="load" class="primary-button"><i class="fa-solid fa-rotate"></i> Load Mail</button>
+              <button id="new" class="primary-button"><i class="fa-solid fa-wand-magic-sparkles"></i> New Address</button>
+              <button id="signin" class="primary-button"><i class="fa-brands fa-google"></i> Sign in</button>
+            </div>
+            <div class="auto-refresh">
+              <label class="checkbox-label">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <input type="checkbox" id="auto-refresh">
+                <span>Auto refresh</span>
+              </label>
+              <select id="refresh-interval" class="select-input" aria-label="Refresh interval">
+                <option value="10">10s</option>
+                <option value="30">30s</option>
+                <option value="60">1m</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="search-container">
+            <div class="search-input-group">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="email-search" placeholder="Search emails..." />
+            </div>
+          </div>
+
+          <div id="loading-spinner" class="spinner hidden"></div>
+          <div id="error-message" class="error-message hidden" role="status"></div>
+
+          <div class="table-container">
+            <table id="emails">
+              <thead>
+                <tr>
+                  <th><i class="fa-solid fa-user"></i> From</th>
+                  <th><i class="fa-solid fa-envelope"></i> Subject</th>
+                  <th><i class="fa-solid fa-calendar"></i> Date</th>
+                  <th><i class="fa-solid fa-gear"></i> Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> History</h2>
+          <ul id="history" class="history"></ul>
+        </div>
+      </main>
+
+      <footer>
+        <div class="footer-content">
+          <p>
+            <i class="fa-solid fa-code"></i>
+            Based on <a href="https://github.com/mehmetkahya0/temp-mail/releases/tag/v2.0.0" target="_blank" rel="noopener">TempMail v2.0.0</a> by Mehmet Kahya (Apache-2.0)
+          </p>
+        </div>
+      </footer>
+    </div>
+
+    <script src="https://accounts.google.com/gsi/client" async></script>
+    <script src="api.js" type="module"></script>
+    <script src="theme.js" type="module"></script>
+  </body>
 </html>
